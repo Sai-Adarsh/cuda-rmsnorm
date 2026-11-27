@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.21)
+project(cuda_rmsnorm LANGUAGES CXX CUDA)
+
+find_package(CUDAToolkit REQUIRED)
+find_package(Torch REQUIRED)
+add_executable(rmsnorm_bench benchmark.cpp rmsnorm.cu)
+target_compile_features(rmsnorm_bench PRIVATE cxx_std_17 cuda_std_17)
+target_link_libraries(rmsnorm_bench PRIVATE CUDA::cudart "${TORCH_LIBRARIES}")
+separate_arguments(TORCH_OPTIONS NATIVE_COMMAND "${TORCH_CXX_FLAGS}")
+foreach(option IN LISTS TORCH_OPTIONS)
+    target_compile_options(rmsnorm_bench PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${option}>")
+endforeach()
+target_compile_options(rmsnorm_bench PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo>)
