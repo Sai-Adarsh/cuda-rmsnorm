@@ -1,14 +1,13 @@
 # Fused residual RMSNorm in CUDA
 
-A CUDA kernel fuses residual addition and RMSNorm, with a benchmark against LibTorch.
+Two fused BF16 and FP16 kernels, benchmarked against PyTorch through LibTorch.
 
-Run from the repo root on Linux with CMake 3.21+, an NVIDIA GPU, the CUDA toolkit, and matching CUDA LibTorch. Use architecture `90` for H100 or `89` for L40.
+Run the capture-validation tests with CMake 3.21+ and a C++20 compiler.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_CUDA_ARCHITECTURES=90 -DCMAKE_PREFIX_PATH=/absolute/path/to/libtorch
-cmake --build build -j
-./build/rmsnorm_bench 4096 4096 100
+cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DRMSNORM_ENABLE_CUDA=OFF
+cmake --build build/host --parallel
+ctest --test-dir build/host --output-on-failure
 ```
 
-[Benchmark and profiling reference](docs/reference.md)
+[CUDA setup, benchmark method, and capture format](docs/reference.md)
