@@ -75,6 +75,12 @@ double number(const std::string& field) {
     return value;
 }
 
+double ulp_count(const std::string& field) {
+    const auto value = number(field);
+    if (std::trunc(value) != value) throw std::runtime_error("Expected nonnegative integer ULP count");
+    return value;
+}
+
 int integer(const std::string& field) {
     std::size_t used = 0;
     const auto value = std::stoi(field, &used);
@@ -89,6 +95,7 @@ Measurements read_trials(const fs::path& directory) {
     const auto width = column(csv.header, "width");
     const auto impl = column(csv.header, "impl");
     const auto trial = column(csv.header, "trial");
+    const auto elapsed = column(csv.header, "elapsed_us");
     const auto us = column(csv.header, "us_per_op");
     const auto ulp = column(csv.header, "max_ulp_ref");
     const auto torch_ulp = column(csv.header, "max_ulp_pytorch");
@@ -105,8 +112,8 @@ Measurements read_trials(const fs::path& directory) {
             || std::ranges::find(implementations, row.at(impl)) == implementations.end()) {
             throw std::runtime_error("Timing row outside the capture grid");
         }
-        Trial sample{number(row.at(us)), number(row.at(ulp)),
-                     number(row.at(torch_ulp)), integer(row.at(iters)), integer(row.at(warmup))};
+        Trial sample{number(row.at(us)), ulp_count(row.at(ulp)),
+                     ulp_count(row.at(torch_ulp)), integer(row.at(iters)), integer(row.at(warmup))};
         const auto trial_id = integer(row.at(trial));
         const auto configuration = std::pair{sample.iterations, sample.warmup};
         if (!settings) settings = configuration;
@@ -114,6 +121,12 @@ Measurements read_trials(const fs::path& directory) {
             || configuration != *settings || trial_id > trials.back()
             || !values[shape][row.at(impl)].try_emplace(trial_id, sample).second) {
             throw std::runtime_error("Invalid, inconsistent or duplicate timing trial");
+        }
+        const auto derived_us = number(row.at(elapsed)) / sample.iterations;
+        // The producer rounds elapsed and per-operation times independently to 10 significant digits.
+        constexpr double timing_relative_tolerance = 2e-9;
+        if (std::abs(derived_us - sample.us) / std::max(derived_us, sample.us) > timing_relative_tolerance) {
+            throw std::runtime_error("Timing sample disagrees with elapsed_us / iterations");
         }
     }
     if (values.size() != sweep_rows.size() * sweep_widths.size() * dtypes.size()) {
@@ -183,7 +196,7 @@ void verify_correctness(const fs::path& directory) {
         }
         (void)number(row.at(ref_abs));
         (void)number(row.at(torch_abs));
-        if (number(row.at(ref_ulp)) > 2 || number(row.at(torch_ulp)) > 4) {
+        if (ulp_count(row.at(ref_ulp)) > 2 || ulp_count(row.at(torch_ulp)) > 4) {
             throw std::runtime_error("Correctness row exceeds the error tolerance");
         }
         if (!seen.emplace(row.at(dtype), cols, label, row.at(impl)).second) {

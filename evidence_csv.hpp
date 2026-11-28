@@ -43,10 +43,16 @@ inline std::vector<std::string> csv_fields(std::string_view line) {
 }
 
 inline std::size_t column(const std::vector<std::string>& fields, std::string_view name) {
+    std::size_t match = fields.size();
     for (std::size_t i = 0; i < fields.size(); ++i) {
-        if (fields[i] == name) return i;
+        if (fields[i] != name) continue;
+        if (match != fields.size()) {
+            throw std::runtime_error("Duplicate CSV column " + std::string(name));
+        }
+        match = i;
     }
-    throw std::runtime_error("Missing CSV column " + std::string(name));
+    if (match == fields.size()) throw std::runtime_error("Missing CSV column " + std::string(name));
+    return match;
 }
 
 } // namespace evidence
