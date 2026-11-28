@@ -1,0 +1,33 @@
+name: Docs
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - README.md
+      - docs/**
+      - .github/workflows/docs.yml
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - docs/**
+      - .github/workflows/docs.yml
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate the quick start and reference
+        run: |
+          git diff --check HEAD^1 HEAD
+          test -s docs/reference.md
+          grep -Eq '\]\(docs/reference\.md(#[^)]*)?\)' README.md
