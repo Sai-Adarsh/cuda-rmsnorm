@@ -33,6 +33,9 @@ inline std::vector<std::string> csv_fields(std::string_view line) {
         } else {
             const auto delimiter = line.find(',', index);
             field = line.substr(index, delimiter == std::string_view::npos ? delimiter : delimiter - index);
+            if (field.find('"') != std::string::npos) {
+                throw std::runtime_error("Invalid quoted field in CSV");
+            }
             index = delimiter == std::string_view::npos ? line.size() : delimiter;
         }
         if (index == line.size()) {
