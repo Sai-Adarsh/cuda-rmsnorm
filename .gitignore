@@ -6,6 +6,10 @@
 *.gguf
 *.safetensors
 *.ncu-rep
+!/evidence/**/*.ncu-rep
 .env
 **/build-mlx/
 **/results/
+/runs/
+/correctness.csv
+/timings.csv
