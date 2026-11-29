@@ -58,7 +58,7 @@ Application replay restarts the program and collects counters per kernel. Nsight
 Open a report directly in Nsight Compute or inspect its counters:
 
 ```sh
-ncu --import runs/h100-01/bf16-r1-w4096-tiled.ncu-rep --page raw --csv --print-units base
+ncu --import runs/h100-01/bf16-r1-w4096-tiled.ncu-rep --page raw --csv --print-units base --print-kernel-base function
 ```
 
 The runner writes `summary.csv` before marking the capture complete. To regenerate it into a separate file, run

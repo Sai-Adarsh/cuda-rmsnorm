@@ -27,6 +27,21 @@ double metric(const std::string& field, std::string_view name) {
     return value;
 }
 
+std::string_view fused_implementation(std::string_view name) {
+    // New captures use function names; older exports can contain a signature.
+    if (name.starts_with("void ")) name.remove_prefix(5);
+    for (const std::string_view scope : {"::", "(anonymous namespace)::", "<unnamed>::"}) {
+        if (name.starts_with(scope)) name.remove_prefix(scope.size());
+    }
+    auto function = name.substr(0, name.find_first_of("<("));
+    const auto last = function.find_last_not_of(" \t");
+    if (last == std::string_view::npos) return {};
+    function = function.substr(0, last + 1);
+    if (function == "rmsnorm_shared_kernel") return "shared";
+    if (function == "rmsnorm_tiled_vector_kernel") return "tiled";
+    return {};
+}
+
 } // namespace
 
 double NcuProfile::dram_gb_s() const {
@@ -80,10 +95,9 @@ NcuProfile read_ncu_profile(std::istream& input, std::string_view implementation
         if (!launches.insert(first_nonzero == std::string::npos ? "0" : launch.substr(first_nonzero)).second) {
             throw std::runtime_error("Duplicate Nsight launch ID");
         }
-        std::string_view name = fields.at(kernel);
-        if (name.empty()
-            || (implementation == "shared" && name.find("rmsnorm_shared_kernel") == std::string_view::npos)
-            || (implementation == "tiled" && name.find("rmsnorm_tiled_vector_kernel") == std::string_view::npos)) {
+        const std::string_view name = fields.at(kernel);
+        const auto fused = fused_implementation(name);
+        if (name.empty() || (implementation == "pytorch" ? !fused.empty() : fused != implementation)) {
             throw std::runtime_error("Unexpected profiled kernel for " + std::string(implementation));
         }
         for (std::size_t i = 0; i < metrics.size(); ++i) {
