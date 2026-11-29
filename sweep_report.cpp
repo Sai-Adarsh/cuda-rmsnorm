@@ -13,6 +13,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <tuple>
 #include <stdexcept>
 #include <utility>
@@ -263,29 +264,36 @@ void report(const fs::path& directory, bool in_progress) {
             profiles.emplace(std::pair{shape, impl}, profile(directory, shape, impl));
         }
     }
-    std::cout << "dtype,rows,width,impl,trials,median_us,p10_us,p90_us,speedup_vs_pytorch,"
+    std::ostringstream output;
+    output << "dtype,rows,width,impl,trials,median_us,p10_us,p90_us,speedup_vs_pytorch,"
                  "median_logical_gb_s,max_ulp_ref,max_ulp_pytorch,profiled_kernels,dram_read_bytes,"
                  "dram_write_bytes,sum_profiled_kernel_ns,profiled_dram_gb_s\n";
-    std::cout << std::setprecision(10);
+    output << std::setprecision(10);
     for (const auto& [shape, variants] : measurements) {
         const auto baseline = timing(variants.at("pytorch")).median;
         for (const auto& [impl, samples] : variants) {
             const auto point = timing(samples);
-            std::cout << shape.dtype << ',' << shape.rows << ',' << shape.width << ',' << impl << ','
+            const auto speedup = baseline / point.median;
+            const auto logical_gb_s = (evidence::compulsory_bytes(shape.rows, shape.width) / 1000.0)
+                / point.median;
+            if (!std::isfinite(speedup) || !std::isfinite(logical_gb_s) || speedup <= 0 || logical_gb_s <= 0) {
+                throw std::runtime_error("Nonfinite timing aggregate or nonpositive rate");
+            }
+            output << shape.dtype << ',' << shape.rows << ',' << shape.width << ',' << impl << ','
                       << samples.size() << ',' << point.median << ',' << point.p10 << ',' << point.p90 << ','
-                      << baseline / point.median << ','
-                      << evidence::compulsory_bytes(shape.rows, shape.width) / (1000.0 * point.median) << ','
+                      << speedup << ',' << logical_gb_s << ','
                       << point.reference_ulp << ',' << point.pytorch_ulp;
             if (const auto found = profiles.find({shape, impl}); found != profiles.end()) {
                 const auto& p = found->second;
-                std::cout << ',' << p.kernels << ',' << p.read_bytes << ',' << p.write_bytes
+                output << ',' << p.kernels << ',' << p.read_bytes << ',' << p.write_bytes
                           << ',' << p.kernel_ns << ',' << p.dram_gb_s();
             } else {
-                std::cout << ",,,,,";
+                output << ",,,,,";
             }
-            std::cout << '\n';
+            output << '\n';
         }
     }
+    std::cout << output.str();
 }
 } // namespace
 
