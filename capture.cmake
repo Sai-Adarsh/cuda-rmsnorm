@@ -81,7 +81,8 @@ function(profile dtype rows width impl)
         "${BENCH}" profile --device "${DEVICE}" --dtype "${dtype}" --rows "${rows}" --width "${width}" --impl "${impl}"
     )
     nonempty("${name}.ncu-rep")
-    record("${name}.ncu.csv" "${NCU}" --config-file off --import "${OUT}/${name}.ncu-rep" --page raw --csv --print-units base)
+    record("${name}.ncu.csv" "${NCU}" --config-file off --import "${OUT}/${name}.ncu-rep"
+        --page raw --csv --print-units base --print-kernel-base function)
     nonempty("${name}.ncu.csv")
     record("${name}.metrics.csv" "${build_dir}/ncu_metrics" "${OUT}/${name}.ncu.csv" "${impl}")
 endfunction()
