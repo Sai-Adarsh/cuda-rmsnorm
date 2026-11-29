@@ -68,8 +68,10 @@ The runner writes `summary.csv` before marking the capture complete. To regenera
 ```
 
 The report requires every timing trial, every row in the correctness grid, and
-each expected Nsight artifact. It recalculates kernel counts, DRAM bytes, and
-durations from the raw Nsight CSV, rejects scaled unit rows, and checks each sidecar
+each expected Nsight artifact. The raw Nsight CSV must have one units row before
+the first launch, with bytes for DRAM traffic and nanoseconds for kernel time.
+Re-export the binary report with the command above if that row is missing.
+The report recalculates kernel counts, DRAM bytes, and durations and checks each sidecar
 summary. It also derives logical bandwidth from shape and median latency. Keep the original binary reports for inspection in Nsight Compute. It gives the median, p10 and p90 eager latency, and speedup against PyTorch for each shape. The percentiles describe trial spread rather than a confidence interval. For profiled shapes it also computes DRAM GB/s from measured bytes and summed kernel durations. Keep that figure separate from logical bandwidth and eager operation latency.
 
 Interpret the memory and roofline results against the observed GPU and its clock and cache conditions. Report where the tiled kernel loses, including small grids and shapes affected by alignment or register use. Provide the raw captures alongside any summary.

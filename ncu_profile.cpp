@@ -60,6 +60,7 @@ NcuProfile read_ncu_profile(std::istream& input, std::string_view implementation
     std::size_t kernel = 0;
     std::set<std::string> launches;
     bool found_header = false;
+    bool found_units = false;
     std::string line;
     while (std::getline(input, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -76,6 +77,7 @@ NcuProfile read_ncu_profile(std::istream& input, std::string_view implementation
             continue;
         }
         if (fields.at(id).empty()) {
+            if (found_units) throw std::runtime_error("Unexpected Nsight units row");
             const auto is_bytes = [](std::string_view unit) {
                 return unit == "byte" || unit == "bytes" || unit == "B";
             };
@@ -85,8 +87,10 @@ NcuProfile read_ncu_profile(std::istream& input, std::string_view implementation
                     && duration != "nanoseconds")) {
                 throw std::runtime_error("Nsight metrics must use bytes and nanoseconds");
             }
+            found_units = true;
             continue;
         }
+        if (!found_units) throw std::runtime_error("Missing Nsight units row before launches");
         const auto launch = fields.at(id);
         if (launch.find_first_not_of("0123456789") != std::string::npos) {
             throw std::runtime_error("Invalid Nsight launch ID");
@@ -108,6 +112,7 @@ NcuProfile read_ncu_profile(std::istream& input, std::string_view implementation
         }
     }
     if (input.bad()) throw std::runtime_error("Failed to read Nsight CSV");
+    if (found_header && !found_units) throw std::runtime_error("Missing Nsight units row");
     const auto kernels = launches.size();
     if (implementation == "pytorch" ? kernels < 2 : kernels != 1) {
         throw std::runtime_error("Unexpected number of profiled kernels: " + std::to_string(kernels));
