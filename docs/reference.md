@@ -36,11 +36,11 @@ cmake --build build -j
 
 The independent reference evaluates RMSNorm in FP64 after the same residual rounding. The output records errors against this reference and native PyTorch. The correctness run covers zeros, near cancellation, subnormal inputs, odd widths, and a contiguous input offset by two bytes. It requires finite outputs within two output ULPs of the rounded reference and four ULPs of PyTorch.
 
-CUDA events measure the elapsed stream interval for a sequence of eager calls on reused buffers. Each trial divides that time by its iteration count. Report the median and dispersion across trials. Small shapes can include host submission gaps. Report this as an eager comparison, with the native allocation and intermediate above, rather than attributing the whole difference to GPU arithmetic. Label the repeated-buffer cache regime when discussing bandwidth.
+CUDA events measure the stream interval for a sequence of eager calls on reused buffers. Each trial divides that time by its iteration count. Report the median and dispersion across trials. Small shapes can include host submission gaps. The eager comparison also includes PyTorch's output allocations and intermediate tensor. When reporting bandwidth, specify that the runs reuse buffers.
 
 The timing grid crosses rows 1, 16, 128, 1024, and 4096 with widths 3072, 4096, 5120, and 8192, in both input types. It records seven trials per implementation and rotates the order each trial. Each trial defaults to 30 warmup calls and 100 timed calls. Use `--warmup`, `--iterations`, and `--trials` to override those defaults for independent reruns.
 
-The compulsory byte count is `2 * (3 * rows * width + width)`: two matrix inputs, the matrix output, and one weight vector. Dividing it by time gives an effective rate with an ideal minimum byte count. For DRAM traffic, use the measured counters in the profiler export. The PyTorch operation can launch multiple kernels. Sum its DRAM bytes across the captured operation and retain the per-kernel measurements.
+The compulsory byte count is `2 * (3 * rows * width + width)` for two matrix inputs, one matrix output, and one weight vector. Divide it by elapsed time to get logical bandwidth. Use the profiler counters for measured DRAM traffic. PyTorch can launch multiple kernels for one operation. Sum their DRAM bytes and retain the per-kernel measurements.
 
 ## Collect raw evidence on the GPU
 
@@ -71,10 +71,15 @@ The report requires every timing trial, every row in the correctness grid, and
 each expected Nsight artifact. The raw Nsight CSV must have one units row before
 the first launch, with bytes for DRAM traffic and nanoseconds for kernel time.
 Re-export the binary report with the command above if that row is missing.
-The report recalculates kernel counts, DRAM bytes, and durations and checks each sidecar
-summary. It also derives logical bandwidth from shape and median latency. Keep the original binary reports for inspection in Nsight Compute. It gives the median, p10 and p90 eager latency, and speedup against PyTorch for each shape. The percentiles describe trial spread rather than a confidence interval. For profiled shapes it also computes DRAM GB/s from measured bytes and summed kernel durations. Keep that figure separate from logical bandwidth and eager operation latency.
+The report recalculates kernel counts, DRAM bytes, and durations and checks them
+against each sidecar summary. For each shape it reports median, p10, and p90
+eager latency, speedup against PyTorch, and logical bandwidth from shape and
+median latency. The percentiles show how trial latencies vary. For profiled
+shapes, DRAM GB/s uses measured bytes and summed kernel durations. Report it
+separately from logical bandwidth and eager latency. Keep the original binary
+reports for inspection in Nsight Compute.
 
-Interpret the memory and roofline results against the observed GPU and its clock and cache conditions. Report where the tiled kernel loses, including small grids and shapes affected by alignment or register use. Provide the raw captures alongside any summary.
+Report the GPU, clock settings, and cache conditions with the roofline results. Check whether small grids, alignment, or register use explain any shapes where the tiled kernel loses. Include the raw captures with the summary.
 
 References: [native PyTorch RMSNorm](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.rms_norm.html), [LibTorch build setup](https://docs.pytorch.org/tutorials/advanced/cpp_frontend.html), and [Nsight Compute profile options](https://docs.nvidia.com/nsight-compute/NsightComputeCli/).
 
