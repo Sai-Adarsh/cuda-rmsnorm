@@ -10,14 +10,14 @@ output = round_to_dtype(r * rsqrt(mean(float(r)^2) + epsilon) * weight)
 ```
 
 - `shared` stages one rounded row in shared memory and reduces its sum of squares across the block.
-- `tiled` keeps the rounded values in registers. Its vector path requires a width divisible by eight and 16-byte alignment of all four buffer addresses. Other layouts use its scalar path.
+- `tiled` keeps the rounded values in registers. The vector path requires a width divisible by eight and all four buffer addresses aligned to 16 bytes. Other layouts use the scalar path.
 - `pytorch` runs `at::add` followed by `at::rms_norm` on the same stream and with the same data and epsilon. Its operations allocate outputs through the PyTorch caching allocator. Both custom kernels write into a preallocated buffer.
 
 Both CUDA kernels use one block per row and support widths through 16,384. Few rows limit grid parallelism. For wide rows, shared memory and register usage may limit occupancy differently. The Nsight reports provide the measurements needed to check those effects.
 
 ## Build
 
-Use Linux, a BF16-capable NVIDIA GPU (compute capability 8.0 or higher), CUDA, a matching CUDA LibTorch build, and CMake 3.21 or later. CMake's architecture value must match the GPU. The example uses `90` for H100. Nsight Compute also needs permission to read GPU performance counters.
+Use Linux, an NVIDIA GPU that supports BF16 (compute capability 8.0 or higher), CUDA, a matching CUDA LibTorch build, and CMake 3.21 or later. CMake's architecture value must match the GPU. The example uses `90` for H100. Nsight Compute also needs permission to read GPU performance counters.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
@@ -40,7 +40,7 @@ CUDA events measure the stream interval for a sequence of eager calls on reused 
 
 The timing grid crosses rows 1, 16, 128, 1024, and 4096 with widths 3072, 4096, 5120, and 8192, in both input types. It records seven trials per implementation and rotates the order each trial. Each trial defaults to 30 warmup calls and 100 timed calls. Use `--warmup`, `--iterations`, and `--trials` to override those defaults for independent reruns.
 
-The compulsory byte count is `2 * (3 * rows * width + width)` for two matrix inputs, one matrix output, and one weight vector. Divide it by elapsed time to get logical bandwidth. Use the profiler counters for measured DRAM traffic. PyTorch can launch multiple kernels for one operation. Sum their DRAM bytes and retain the per-kernel measurements.
+The compulsory byte count is `2 * (3 * rows * width + width)` for two matrix inputs, one matrix output, and one weight vector. Divide it by elapsed time to get logical bandwidth. Use the profiler counters for measured DRAM traffic. PyTorch can launch multiple kernels for one operation. Sum their DRAM bytes and keep the measurements for each kernel.
 
 ## Collect raw evidence on the GPU
 
@@ -70,7 +70,7 @@ The runner writes `summary.csv` before marking the capture complete. To regenera
 The report requires every timing trial, every row in the correctness grid, and
 each expected Nsight artifact. The raw Nsight CSV must have one units row before
 the first launch, with bytes for DRAM traffic and nanoseconds for kernel time.
-Re-export the binary report with the command above if that row is missing.
+Export the binary report again with the command above if that row is missing.
 The report recalculates kernel counts, DRAM bytes, and durations and checks them
 against each sidecar summary. For each shape it reports median, p10, and p90
 eager latency, speedup against PyTorch, and logical bandwidth from shape and
